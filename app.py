@@ -45,6 +45,7 @@ HOUR_HEIGHT = 72
 DAY_MINUTES = 24 * 60
 SNAP_MINUTES = 5
 TIMELINE_LANE_WIDTH = 230
+RESIZE_HANDLE_HIT_HEIGHT = 16
 
 BG = "#101010"
 PANEL = "#181818"
@@ -842,6 +843,8 @@ class DayBlockApp(tk.Tk):
         self.timeline.configure(yscrollcommand=time_scroll.set, xscrollcommand=timeline_x_scroll.set)
         self.timeline.bind("<Configure>", lambda _e: self.render_timeline())
         self.timeline.bind("<Button-1>", self._timeline_blank_click)
+        self.timeline.bind("<B1-Motion>", self._timeline_pointer_motion)
+        self.timeline.bind("<ButtonRelease-1>", self._timeline_pointer_release)
         self.timeline.bind("<MouseWheel>", self._timeline_mousewheel)
         self.timeline.bind("<Shift-MouseWheel>", self._timeline_horizontal_mousewheel)
 
@@ -1449,11 +1452,17 @@ class DayBlockApp(tk.Tk):
         if y2 - y1 >= 52 and task.url:
             self.timeline.create_text(x1 + 12, y1 + 32, text=task.url, anchor="nw", fill=muted_text, font=(UI_FONT, 8), width=max(70, x2 - x1 - 28), tags=(tag, "block"))
         resize_tag = f"resize:{task.id}"
-        self.timeline.create_rectangle(x1, y2 - 7, x2, y2 + 2, fill=color, outline="", tags=(resize_tag, "resize-handle"))
-        self.timeline.create_line(x1 + 8, y2 - 1, x2 - 8, y2 - 1, fill=muted_text, width=1, tags=(resize_tag, "resize-handle"))
+        self.timeline.create_rectangle(
+            x1,
+            y2 - RESIZE_HANDLE_HIT_HEIGHT + 3,
+            x2,
+            y2 + 3,
+            fill=color,
+            outline="",
+            tags=(resize_tag, "resize-handle"),
+        )
+        self.timeline.create_line(x1 + 8, y2 - 2, x2 - 8, y2 - 2, fill=muted_text, width=1, tags=(resize_tag, "resize-handle"))
         self.timeline.tag_bind(tag, "<ButtonPress-1>", lambda e, tid=task.id: self.start_drag(e, tid, "timeline"))
-        self.timeline.tag_bind(tag, "<B1-Motion>", self.drag_motion)
-        self.timeline.tag_bind(tag, "<ButtonRelease-1>", self.end_drag)
         self.timeline.tag_bind(tag, "<Double-Button-1>", lambda _e, tid=task.id: self.edit_task(tid))
         self.timeline.tag_bind(tag, "<Button-3>", lambda e, tid=task.id: self.show_task_context_menu(e, tid))
         self.timeline.tag_bind(tag, "<Button-2>", lambda e, tid=task.id: self.show_task_context_menu(e, tid))
@@ -1462,15 +1471,30 @@ class DayBlockApp(tk.Tk):
         self.timeline.tag_bind(tag, "<Shift-Button-2>", lambda _e, tid=task.id: self.unschedule(tid))
         self.timeline.tag_bind(tag, "<Control-Shift-Button-1>", lambda _e, tid=task.id: self.unschedule(tid))
         self.timeline.tag_bind(resize_tag, "<ButtonPress-1>", lambda e, tid=task.id: self.start_resize(e, tid))
-        self.timeline.tag_bind(resize_tag, "<B1-Motion>", self.resize_motion)
-        self.timeline.tag_bind(resize_tag, "<ButtonRelease-1>", self.end_resize)
         self.timeline.tag_bind(resize_tag, "<Enter>", lambda _e: self.timeline.configure(cursor="sb_v_double_arrow"))
         self.timeline.tag_bind(resize_tag, "<Leave>", lambda _e: self.timeline.configure(cursor=""))
 
     def _timeline_blank_click(self, _event):
+        if self.drag_task_id or self.resize_task_id:
+            return "break"
         self.selected_task_id = None
         if hasattr(self, "graph_view"):
             self.graph_view.set_data(self.tasks, self.objectives, self.selected_date, None)
+
+    def _timeline_pointer_motion(self, event) -> str:
+        """Keep a move or resize gesture captured after leaving its original item."""
+        if self.resize_task_id:
+            return self.resize_motion(event)
+        if self.drag_task_id:
+            self.drag_motion(event)
+        return "break"
+
+    def _timeline_pointer_release(self, event) -> str:
+        if self.resize_task_id:
+            return self.end_resize(event)
+        if self.drag_task_id:
+            self.end_drag(event)
+        return "break"
 
     def start_drag(self, event, task_id: str, origin: str):
         """Begin list/timeline drag while preserving the pointer-to-block offset."""
@@ -1481,6 +1505,7 @@ class DayBlockApp(tk.Tk):
         if hasattr(self, "graph_view"):
             self.graph_view.set_data(self.tasks, self.objectives, self.selected_date, task_id)
         self.drag_task_id = task_id
+        self.resize_task_id = None
         self.drag_origin = origin
         if origin == "timeline" and task.start is not None:
             pointer_canvas_y = self.timeline.canvasy(event.y)
@@ -1489,6 +1514,7 @@ class DayBlockApp(tk.Tk):
         else:
             self.drag_offset_y = 0
         self._show_ghost(task.title, event.x_root, event.y_root)
+        return "break"
 
     def _show_ghost(self, text: str, x: int, y: int):
         if self.drag_ghost:
@@ -1569,6 +1595,7 @@ class DayBlockApp(tk.Tk):
         if not task or task.start is None:
             return "break"
         self.resize_task_id = task_id
+        self.drag_task_id = None
         self.selected_task_id = task_id
         self._show_ghost(f"{format_duration(task.duration)}  ·  {task.title}", event.x_root, event.y_root)
         return "break"
