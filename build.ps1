@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $python = "C:\Users\dohyu\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
 if (-not (Test-Path -LiteralPath $python)) {
-    $python = "python"
+    $python = (Get-Command python -ErrorAction Stop).Source
 }
 
 $localTools = Join-Path $PSScriptRoot ".build-tools"
