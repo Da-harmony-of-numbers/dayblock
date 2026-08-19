@@ -1,2 +1,14 @@
 # dayblock
-daily memo app with simple functions
+
+간단하게 메모를 남기고, Todo를 관리하고, 링크를 저장할 수 있는 오픈소스 메모장입니다.
+
+## 기능
+
+- 메모 작성/삭제
+- Todo 작성/완료/삭제
+- 링크 저장/열기/삭제
+- 브라우저 `localStorage` 기반으로 데이터 유지
+
+## 실행 방법
+
+별도 설치 없이 `index.html` 파일을 브라우저로 열면 바로 사용할 수 있습니다.
