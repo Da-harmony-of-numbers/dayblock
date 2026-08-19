@@ -73,6 +73,18 @@ class WorkflowEditor(tk.Toplevel):
         title_entry.bind("<KeyRelease>", lambda _event: self._mark_dirty())
         help_button = tk.Button(title_bar, text="?", relief="flat", bd=0, bg=SOFT, fg=MUTED, width=2, font=(UI_FONT, 9, "bold"))
         help_button.pack(side="right")
+        tk.Button(
+            title_bar,
+            text="닫기",
+            command=self._close,
+            relief="flat",
+            bd=0,
+            bg=SOFT,
+            fg=INK,
+            padx=10,
+            pady=5,
+            font=(UI_FONT, 8),
+        ).pack(side="right", padx=(0, 6))
         self.help = HoverHelp(
             help_button,
             "빈 공간 더블클릭: Process 추가\n노드 Drag: 위치 이동\n노드 더블클릭: 이름 수정\n연결: 출발 노드 → 도착 노드\nDelete: 선택 노드/연결 삭제",
@@ -112,6 +124,9 @@ class WorkflowEditor(tk.Toplevel):
         self.canvas.bind("<BackSpace>", lambda _event: self._delete_selected())
         self.bind("<Control-s>", self._save_shortcut)
         self.bind("<Command-s>", self._save_shortcut)
+        self.bind("<Escape>", self._close_shortcut)
+        self.bind("<Control-w>", self._close_shortcut)
+        self.bind("<Command-w>", self._close_shortcut)
 
     def _tool_button(self, parent, text: str, command, *, side: str = "left", primary: bool = False) -> tk.Button:
         button = tk.Button(
@@ -349,6 +364,10 @@ class WorkflowEditor(tk.Toplevel):
         self.save()
         return "break"
 
+    def _close_shortcut(self, _event=None) -> str:
+        self._close()
+        return "break"
+
     def _export_drawio(self) -> None:
         workflow = self._current_workflow()
         if not workflow:
@@ -397,6 +416,7 @@ class WorkflowManager(tk.Toplevel):
         header = tk.Frame(shell, bg=BG)
         header.pack(fill="x", pady=(0, 12))
         tk.Label(header, text="Workflow", bg=BG, fg=INK, font=(UI_FONT, 16, "bold")).pack(side="left")
+        tk.Button(header, text="닫기", command=self.destroy, relief="flat", bd=0, bg=SOFT, fg=INK, padx=12, pady=6).pack(side="right")
         tk.Button(header, text="새 독립 Workflow", command=self._create, relief="flat", bd=0, bg="#4a4a4a", fg=WHITE, padx=12, pady=6).pack(side="right")
 
         frame = tk.Frame(shell, bg=PANEL, highlightbackground=LINE, highlightthickness=1)
@@ -414,6 +434,9 @@ class WorkflowManager(tk.Toplevel):
         buttons.pack(fill="x", pady=(12, 0))
         tk.Button(buttons, text="삭제", command=self._delete, relief="flat", bd=0, bg=SOFT, fg=INK, padx=12, pady=6).pack(side="left")
         tk.Button(buttons, text="열기", command=self._open, relief="flat", bd=0, bg="#4a4a4a", fg=WHITE, padx=16, pady=6).pack(side="right")
+        self.bind("<Escape>", lambda _event: (self.destroy(), "break")[1])
+        self.bind("<Control-w>", lambda _event: (self.destroy(), "break")[1])
+        self.bind("<Command-w>", lambda _event: (self.destroy(), "break")[1])
         self.refresh()
 
     def refresh(self) -> None:

@@ -116,6 +116,14 @@ chmod +x build_macos.sh
 
 GitHub Actions의 `package.yml`은 Windows, Apple Silicon, Intel 패키지를 생성하며 Actions 화면에서 수동 실행하거나 태그를 푸시해 사용할 수 있습니다.
 
+npm 배포본은 Mac 아키텍처에 맞는 앱을 `~/Applications`에 설치합니다.
+
+```zsh
+npm install --global dayblock-macos
+dayblock-macos install
+dayblock-macos open
+```
+
 ## 아이콘 갱신
 
 기본 아이콘 원본은 `assets/dayblock-icon.svg`입니다.

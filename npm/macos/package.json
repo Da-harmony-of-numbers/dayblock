@@ -1,0 +1,44 @@
+{
+  "name": "dayblock-macos",
+  "version": "0.1.0",
+  "description": "DayBlock desktop planner for macOS (Apple Silicon and Intel)",
+  "license": "MIT",
+  "author": "bowlee",
+  "homepage": "https://github.com/Da-harmony-of-numbers/dayblock#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Da-harmony-of-numbers/dayblock.git",
+    "directory": "npm/macos"
+  },
+  "bugs": {
+    "url": "https://github.com/Da-harmony-of-numbers/dayblock/issues"
+  },
+  "keywords": [
+    "dayblock",
+    "planner",
+    "todo",
+    "timetable",
+    "workflow",
+    "ontology",
+    "macos"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64",
+    "x64"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "dayblock-macos": "bin/dayblock-macos.js"
+  },
+  "files": [
+    "bin/dayblock-macos.js",
+    "dist/*.zip",
+    "README.md",
+    "LICENSE"
+  ]
+}

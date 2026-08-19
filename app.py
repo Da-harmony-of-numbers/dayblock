@@ -676,6 +676,9 @@ class DayBlockApp(tk.Tk):
         self.sync_in_progress = False
         self.sync_debounce_id: str | None = None
         self.sync_timer_id: str | None = None
+        self.sync_followup_requested = False
+        self.workflow_manager_window: WorkflowManager | None = None
+        self.workflow_editor_windows: dict[str, WorkflowEditor] = {}
 
         self._load()
         self._write_markdown_notes()
@@ -1103,8 +1106,10 @@ class DayBlockApp(tk.Tk):
         return [workflow for workflow in self.workflows if not workflow.deleted]
 
     def open_workflow_manager(self) -> None:
+        if self._focus_existing_window(self.workflow_manager_window):
+            return
         task_titles = {task.id: task.title for task in self.tasks if not task.deleted}
-        WorkflowManager(
+        manager = WorkflowManager(
             self,
             self.active_workflows,
             task_titles,
@@ -1112,6 +1117,35 @@ class DayBlockApp(tk.Tk):
             self.open_workflow_editor,
             self.delete_workflow,
         )
+        self.workflow_manager_window = manager
+        manager.bind(
+            "<Destroy>",
+            lambda event, window=manager: self._forget_workflow_manager(event, window),
+            add="+",
+        )
+
+    @staticmethod
+    def _focus_existing_window(window: tk.Toplevel | None) -> bool:
+        """Raise an existing child window instead of stacking an identical copy."""
+        if window is None:
+            return False
+        try:
+            if not window.winfo_exists():
+                return False
+            window.deiconify()
+            window.lift()
+            window.focus_force()
+            return True
+        except tk.TclError:
+            return False
+
+    def _forget_workflow_manager(self, event, window: WorkflowManager) -> None:
+        if event.widget is window and self.workflow_manager_window is window:
+            self.workflow_manager_window = None
+
+    def _forget_workflow_editor(self, event, workflow_id: str, window: WorkflowEditor) -> None:
+        if event.widget is window and self.workflow_editor_windows.get(workflow_id) is window:
+            self.workflow_editor_windows.pop(workflow_id, None)
 
     def create_independent_workflow(self) -> str | None:
         title = simpledialog.askstring("새 Workflow", "Workflow 제목", initialvalue="새 Workflow", parent=self)
@@ -1139,9 +1173,19 @@ class DayBlockApp(tk.Tk):
         self.open_workflow_editor(workflow.id)
 
     def open_workflow_editor(self, workflow_id: str) -> None:
+        existing = self.workflow_editor_windows.get(workflow_id)
+        if self._focus_existing_window(existing):
+            return
+        self.workflow_editor_windows.pop(workflow_id, None)
         workflow = self._workflow(workflow_id)
         if workflow:
-            WorkflowEditor(self, workflow, self.save_workflow)
+            editor = WorkflowEditor(self, workflow, self.save_workflow)
+            self.workflow_editor_windows[workflow_id] = editor
+            editor.bind(
+                "<Destroy>",
+                lambda event, wid=workflow_id, window=editor: self._forget_workflow_editor(event, wid, window),
+                add="+",
+            )
 
     def save_workflow(self, updated: Workflow) -> bool:
         workflow = self._workflow(updated.id)
@@ -1247,6 +1291,7 @@ class DayBlockApp(tk.Tk):
         if self.sync_config.enabled:
             self.sync_now()
         else:
+            self.sync_followup_requested = False
             self.sync_status.configure(text="동기화 꺼짐", fg=MUTED)
 
     def _queue_sync(self):
@@ -1254,15 +1299,28 @@ class DayBlockApp(tk.Tk):
             return
         if self.sync_debounce_id:
             self.after_cancel(self.sync_debounce_id)
+            self.sync_debounce_id = None
+        if self.sync_in_progress:
+            self.sync_followup_requested = True
+            return
         self.sync_debounce_id = self.after(1200, self.sync_now)
 
     def sync_now(self):
+        if self.sync_debounce_id:
+            try:
+                self.after_cancel(self.sync_debounce_id)
+            except tk.TclError:
+                pass
         self.sync_debounce_id = None
-        if not self.sync_config.enabled or self.sync_in_progress:
+        if not self.sync_config.enabled:
+            return
+        if self.sync_in_progress:
+            self.sync_followup_requested = True
             return
         if not self.sync_config.host or not self.sync_config.username:
             self.sync_status.configure(text="SSH 설정 필요", fg="#b0b0b0")
             return
+        self.sync_followup_requested = False
         self.sync_in_progress = True
         self.sync_status.configure(text="동기화 중…", fg=MUTED)
         payload = json.loads(json.dumps(self._payload(), ensure_ascii=False))
@@ -1292,7 +1350,10 @@ class DayBlockApp(tk.Tk):
                 else:
                     short = value if len(value) <= 34 else value[:31] + "…"
                     self.sync_status.configure(text=f"오류: {short}", fg="#b0b0b0")
-                self._schedule_periodic_sync()
+                if self.sync_followup_requested and self.sync_config.enabled:
+                    self.after_idle(self.sync_now)
+                else:
+                    self._schedule_periodic_sync()
         except queue.Empty:
             pass
         if self.winfo_exists():

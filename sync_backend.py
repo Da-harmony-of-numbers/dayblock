@@ -217,33 +217,36 @@ def sync_payload(
         raise ValueError("SSH 호스트와 사용자 이름이 필요합니다.")
 
     client = paramiko.SSHClient()
-    client.load_system_host_keys()
-    if known_hosts_path.exists():
-        client.load_host_keys(str(known_hosts_path))
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    key_path = str(Path(config.key_path).expanduser()) if config.key_path else None
-    client.connect(
-        hostname=config.host,
-        port=config.port,
-        username=config.username,
-        password=password or None,
-        key_filename=key_path,
-        timeout=12,
-        auth_timeout=12,
-        banner_timeout=12,
-        look_for_keys=True,
-        allow_agent=True,
-    )
-    known_hosts_path.parent.mkdir(parents=True, exist_ok=True)
-    client.save_host_keys(str(known_hosts_path))
-
-    sftp = client.open_sftp()
+    sftp = None
     lock_path = ""
+    lock_acquired = False
     try:
+        client.load_system_host_keys()
+        if known_hosts_path.exists():
+            client.load_host_keys(str(known_hosts_path))
+        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        key_path = str(Path(config.key_path).expanduser()) if config.key_path else None
+        client.connect(
+            hostname=config.host,
+            port=config.port,
+            username=config.username,
+            password=password or None,
+            key_filename=key_path,
+            timeout=12,
+            auth_timeout=12,
+            banner_timeout=12,
+            look_for_keys=True,
+            allow_agent=True,
+        )
+        known_hosts_path.parent.mkdir(parents=True, exist_ok=True)
+        client.save_host_keys(str(known_hosts_path))
+
+        sftp = client.open_sftp()
         remote_dir = _ensure_remote_dir(sftp, config.remote_folder)
         final_path = posixpath.join(remote_dir, "dayblock.json")
         lock_path = posixpath.join(remote_dir, ".dayblock.lock")
         _acquire_lock(sftp, lock_path)
+        lock_acquired = True
 
         try:
             with sftp.open(final_path, "r") as remote_file:
@@ -260,10 +263,17 @@ def sync_payload(
         _write_remote_workflow_mirror(sftp, remote_dir, merged)
         return merged
     finally:
-        if lock_path:
+        if sftp is not None:
+            if lock_acquired:
+                try:
+                    sftp.rmdir(lock_path)
+                except OSError:
+                    pass
             try:
-                sftp.rmdir(lock_path)
-            except OSError:
+                sftp.close()
+            except Exception:
                 pass
-        sftp.close()
-        client.close()
+        try:
+            client.close()
+        except Exception:
+            pass

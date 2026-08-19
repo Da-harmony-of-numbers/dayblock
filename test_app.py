@@ -1,8 +1,9 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
-from app import DAY_MINUTES, DEFAULT_TASK_COLOR, Objective, Task, assign_timeline_lanes, format_duration, format_duration_input, format_time, parse_duration_input, resize_duration, snap_minutes
+from app import DAY_MINUTES, DEFAULT_TASK_COLOR, DayBlockApp, Objective, Task, assign_timeline_lanes, format_duration, format_duration_input, format_time, parse_duration_input, resize_duration, snap_minutes
 from graph_view import OntologyGraph, build_ontology_graph, calculate_centralities, force_directed_layout
 from markdown_notes import parse_front_matter, render_task_markdown, task_note_filename, write_markdown_collection
 from ontology import blocking_task_ids, calculate_daily_metrics, conflict_task_ids, dependency_cycle
@@ -11,6 +12,40 @@ from workflow_model import Workflow, render_drawio, write_workflow_collection
 
 
 class SchedulingHelpersTest(unittest.TestCase):
+    def test_sync_request_during_transfer_is_retained(self):
+        app = SimpleNamespace(
+            sync_config=SyncConfig(enabled=True),
+            sync_debounce_id=None,
+            sync_in_progress=True,
+            sync_followup_requested=False,
+        )
+
+        DayBlockApp._queue_sync(app)
+
+        self.assertTrue(app.sync_followup_requested)
+
+    def test_existing_workflow_window_is_raised_instead_of_duplicated(self):
+        class FakeWindow:
+            def __init__(self):
+                self.calls = []
+
+            def winfo_exists(self):
+                return True
+
+            def deiconify(self):
+                self.calls.append("deiconify")
+
+            def lift(self):
+                self.calls.append("lift")
+
+            def focus_force(self):
+                self.calls.append("focus")
+
+        window = FakeWindow()
+        self.assertTrue(DayBlockApp._focus_existing_window(window))
+        self.assertEqual(window.calls, ["deiconify", "lift", "focus"])
+        self.assertFalse(DayBlockApp._focus_existing_window(None))
+
     def test_snap_minutes_uses_five_minute_steps(self):
         self.assertEqual(snap_minutes(2), 0)
         self.assertEqual(snap_minutes(3), 5)
