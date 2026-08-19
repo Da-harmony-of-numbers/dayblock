@@ -81,7 +81,7 @@ jobs:
           test -s npm/macos/dist/DayBlock-macOS-arm64.zip
           test -s npm/macos/dist/DayBlock-macOS-x64.zip
           pushd npm/macos
-          npm version "$package_version" --no-git-tag-version
+          npm pkg set "version=$package_version"
           npm pack --dry-run
           popd
       - name: Publish macOS package to npm
