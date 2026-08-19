@@ -1,0 +1,10 @@
+pyinstaller==6.15.0
+pyinstaller-hooks-contrib==2026.6
+paramiko==4.0.0
+networkx==3.6
+bcrypt==5.0.0
+cryptography==50.0.0
+invoke==3.0.3
+pynacl==1.6.2
+cffi==2.1.1
+pycparser==3.0

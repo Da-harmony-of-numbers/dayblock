@@ -1,0 +1,49 @@
+name: Package DayBlock
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: DayBlock-Windows
+            path: dist/DayBlock.exe
+          - os: macos-15
+            artifact: DayBlock-macOS-AppleSilicon
+            path: dist/DayBlock-macOS.zip
+          - os: macos-15-intel
+            artifact: DayBlock-macOS-Intel
+            path: dist/DayBlock-macOS.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r requirements-build.txt
+      - name: Verify dependency licenses
+        run: python scripts/verify_licenses.py
+      - name: Test
+        run: python -m unittest -v
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        run: .\build.ps1
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        env:
+          DAYBLOCK_USE_CURRENT_PYTHON: "1"
+          PYTHON_BIN: python
+        run: |
+          zsh build_macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error

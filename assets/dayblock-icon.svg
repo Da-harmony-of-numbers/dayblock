@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
+  <title id="title">DayBlock black sun icon</title>
+  <description id="description">A black twelve-ray sun centered on a light gray rounded square.</description>
+  <rect x="40" y="40" width="944" height="944" rx="220" fill="#e7e7e3"/>
+  <g stroke="#111111" stroke-width="58" stroke-linecap="round">
+    <path d="M512 112v85"/>
+    <path d="M712 166l-43 74"/>
+    <path d="M858 312l-74 43"/>
+    <path d="M912 512h-85"/>
+    <path d="M858 712l-74-43"/>
+    <path d="M712 858l-43-74"/>
+    <path d="M512 912v-85"/>
+    <path d="M312 858l43-74"/>
+    <path d="M166 712l74-43"/>
+    <path d="M112 512h85"/>
+    <path d="M166 312l74 43"/>
+    <path d="M312 166l43 74"/>
+  </g>
+  <circle cx="512" cy="512" r="205" fill="#111111"/>
+</svg>
